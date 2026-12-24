@@ -24,7 +24,6 @@ class ParseListings(unittest.TestCase):
             "price_m2": "276 596₽/кв.м",
             "info": "Снеговая падь, частное лицо, 42,3 кв. м., 3/19 этаж",
             "date": "вчера в 18:38",
-            "photo": "https://static.baza.farpost.ru/v/1793175929767_block",
         })
         self.assertEqual(listings[1]["id"], "138847704")
 
@@ -89,10 +88,10 @@ class Check(unittest.TestCase):
     def test_new_listings_go_to_realtor_oldest_first(self):
         state = {"seen": seen(PAGE_IDS[2:])}
         bot.check(state, NOW)
-        self.assertEqual([(m, p["chat_id"]) for m, p in self.sent], [("sendPhoto", "realtor")] * 2)
-        self.assertIn("-138847704.html", self.sent[0][1]["caption"])
-        self.assertIn("-138864532.html", self.sent[1][1]["caption"])
-        self.assertIn("11 700 000₽", self.sent[1][1]["caption"])
+        self.assertEqual([(m, p["chat_id"]) for m, p in self.sent], [("sendMessage", "realtor")] * 2)
+        self.assertIn("-138847704.html", self.sent[0][1]["text"])
+        self.assertIn("-138864532.html", self.sent[1][1]["text"])
+        self.assertIn("11 700 000₽", self.sent[1][1]["text"])
         self.assertEqual(sorted(state["seen"]), sorted(PAGE_IDS))
 
         self.sent.clear()
@@ -103,7 +102,7 @@ class Check(unittest.TestCase):
         state = {"seen": {**seen(PAGE_IDS[1:]), "138864532": "2026-09-20", "1": "2026-09-20", "2": "2026-10-20"}}
         bot.check(state, NOW)
         self.assertEqual(len(self.sent), 1)
-        self.assertIn("-138864532.html", self.sent[0][1]["caption"])
+        self.assertIn("-138864532.html", self.sent[0][1]["text"])
         self.assertEqual(state["seen"]["138864532"], "2026-10-29")
         self.assertNotIn("1", state["seen"])  # off the page for over a month: forgotten
         self.assertIn("2", state["seen"])  # off the page for a week: may still flicker back from page 2
@@ -133,6 +132,12 @@ class Check(unittest.TestCase):
         state = {"seen": seen(PAGE_IDS[1:])}
         bot.check(state, NOW)
         self.assertEqual(len(self.sent), 1)
+
+    def test_daily_summary_goes_to_admin_only(self):
+        state = {"summary_date": "2026-10-28", "day": bot.blank_day()}
+        bot.maybe_summary(state, NOW)  # NOW is 10:00, past the 09:00 summary hour
+        self.assertEqual([p["chat_id"] for m, p in self.sent], ["admin"])
+        self.assertEqual(state["summary_date"], "2026-10-29")
 
     def test_page_without_listings_is_an_error(self):
         self.use("page", fake_page(content=b"<html><body>new layout</body></html>"))

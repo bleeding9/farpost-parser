@@ -73,22 +73,15 @@ def caption(listing):
 def send_listing(listing):
     # shortcut: if one of several chats fails, the ones before it get a duplicate on retry; fine for 1-2 chats
     for chat in CHAT_IDS:
-        if listing["photo"]:
-            try:
-                tg("sendPhoto", chat_id=chat, photo=listing["photo"], caption=caption(listing), parse_mode="HTML")
-                continue
-            except TelegramError as e:  # broken photo must not block the listing forever
-                log.warning("фото не ушло, шлю текстом: %s", e)
         tg("sendMessage", chat_id=chat, text=caption(listing), parse_mode="HTML")
 
 
-def alert(text, chats=None):
-    """Service message; never raises, a dead Telegram must not stop polling."""
-    for chat in chats or [ADMIN_CHAT_ID]:
-        try:
-            tg("sendMessage", chat_id=chat, text=text)
-        except Exception:
-            log.exception("не удалось отправить служебное сообщение в %s", chat)
+def alert(text):
+    """Service message, admin only; never raises, a dead Telegram must not stop polling."""
+    try:
+        tg("sendMessage", chat_id=ADMIN_CHAT_ID, text=text)
+    except Exception:
+        log.exception("не удалось отправить служебное сообщение")
 
 
 def _text(card, selector):
@@ -101,7 +94,6 @@ def parse_listings(page):
     listings = []
     for card in BeautifulSoup(page, "html.parser").select("div[data-bulletin-id]"):
         link = card.select_one("a[data-role=bulletin-link]")
-        img = card.select_one("img.bull-image-preloader")
         listings.append({
             "id": card["data-bulletin-id"],
             "title": _text(card, "a[data-role=bulletin-link]"),
@@ -110,7 +102,6 @@ def parse_listings(page):
             "price_m2": _text(card, ".bull-item__additional-price"),
             "info": _text(card, ".bull-item__annotation-row"),
             "date": _text(card, ".date"),
-            "photo": img["src"] if img else "",
         })
     return listings
 
@@ -160,15 +151,14 @@ def blank_day():
 
 
 def maybe_summary(state, now):
-    """Daily report at 09:00 Vladivostok; its absence tells people the bot is dead."""
+    """Daily report at 09:00 Vladivostok; its absence tells the admin the bot is dead."""
     today = now.date().isoformat()
     if state.setdefault("summary_date", today) == today or now.hour < SUMMARY_HOUR:
         return
     day = state.get("day") or blank_day()
     delays = day["delays"]
     lag = f"задержка: медиана {statistics.median(delays):.0f} мин, макс {max(delays):.0f} мин" if delays else "задержка: нет данных"
-    alert(f"📊 С прошлой сводки: новых объявлений {day['new']}, опросов {day['polls']}, капч {day['captchas']}; {lag}.",
-          list(dict.fromkeys([ADMIN_CHAT_ID, *CHAT_IDS])))
+    alert(f"📊 С прошлой сводки: новых объявлений {day['new']}, опросов {day['polls']}, капч {day['captchas']}; {lag}.")
     state["summary_date"] = today
     state["day"] = blank_day()
 
