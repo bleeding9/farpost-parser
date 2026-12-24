@@ -1,0 +1,14 @@
+# Пользовательский сервис (sudo не нужен): скопировать в ~/.config/systemd/user/, затем
+# systemctl --user daemon-reload && systemctl --user enable --now farpost-bot
+# Работает без входа в систему, если включён linger (loginctl show-user $USER | grep Linger).
+[Unit]
+Description=Farpost owner listings -> Telegram
+
+[Service]
+WorkingDirectory=%h/farpost-parser
+ExecStart=/usr/bin/xvfb-run -a %h/farpost-parser/.venv/bin/python bot.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

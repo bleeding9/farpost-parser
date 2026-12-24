@@ -1,0 +1,17 @@
+.env
+state.json
+bot.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+state.tmp
+.chrome-profile/
+.mypy_cache/
+.pytest_cache/
+
+# внутренние заметки, не для публичного репозитория
+AGENTS.md
+CLAUDE.md
+FARPOST_FOR_AGENT.md
+
